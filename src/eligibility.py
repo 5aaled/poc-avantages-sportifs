@@ -8,7 +8,7 @@ from datetime import datetime
 from src.constantes import MODES_SPORTIFS, SEUIL_PARAM
 from src.db import horodatage
 
-
+# returns the start of the 12-month period, the same clock time a given number of months before the run.
 def debut_fenetre(maintenant: datetime, mois: int) -> datetime:
     """Start of the history window, `mois` months before `maintenant`."""
     mois = int(mois)
@@ -24,6 +24,7 @@ def debut_fenetre(maintenant: datetime, mois: int) -> datetime:
     return maintenant.replace(year=annee, month=mois_cible, day=jour, microsecond=0)
 
 
+#  decides if one commute is an anomaly: the distance is missing, negative, above 15 or 25 km, or the address score is too low.
 def evaluer_trajet(mode: str, distance_km: float | None, score: float | None, params: dict) -> dict:
     """Flag a commute declaration that the distance rule cannot support."""
     if mode not in SEUIL_PARAM:
@@ -70,7 +71,7 @@ def evaluer_trajet(mode: str, distance_km: float | None, score: float | None, pa
         "motif": f"Distance de {_fr(distance_km, 1)} km, dans la limite de {_fr(seuil, 0)} km",
     }
 
-
+#decides, for one employee, the prime, the wellness days, and the cost of both
 def calculer_eligibilite_salarie(
     salaire: float, mode: str, est_anomalie: int , motif_trajet: str,nb_activites: int,
 params: dict,
@@ -109,7 +110,7 @@ params: dict,
         "seuil_activites": seuil,
     }
 
-
+# deletes the eligibilite table, writes one fresh row per employee, and returns the company totals.
 def recalculer(
     conn: sqlite3.Connection,
     params: dict,
@@ -159,7 +160,7 @@ def recalculer(
     conn.commit()   # It confirms the transaction and saves those changes to the database.
     return totaux
 
-
+#  builds that row for every employee from the salary, the stored commute check, and the sessions inside the 12-month window.
 def _lignes_eligibilite(conn, params, maintenant, moment) -> list[dict]:
     fenetre = horodatage(debut_fenetre(maintenant, int(params["mois_historique"])))
     comptes = dict(

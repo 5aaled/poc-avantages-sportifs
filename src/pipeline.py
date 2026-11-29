@@ -108,7 +108,7 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
         totaux = recalculer(conn, params, maintenant)
         controles_resultats = controler_resultats(conn, params)
         controles.extend(controles_resultats)
-        exporter(conn)
+        exporter(conn)   # here it create the 4 tables and indicateurs salaires
         statut = "echec" if a_des_echecs(controles) else "ok"
         journal.enregistrer(
             "indicateurs",
@@ -178,9 +178,9 @@ def _synchroniser_activites(conn, employes, params, reconstruire: bool, maintena
         conn.execute("DELETE FROM activites")
     conn.commit()
 
-    deja = {int(row[0]) for row in conn.execute("SELECT DISTINCT id_salarie FROM activites")}
+    deja = {int(row[0]) for row in conn.execute("SELECT DISTINCT id_salarie FROM activites")}  # the result is a set
     manquants = employes[employes["sport"].notna() & ~employes["id_salarie"].isin(deja)]
-    nouvelles = generer_activites(manquants, params, maintenant)
+    nouvelles = generer_activites(manquants, params, maintenant)   #retrun data frame
     if nouvelles.empty:
         return 0
     prochain = conn.execute("SELECT COALESCE(MAX(id), 0) FROM activites").fetchone()[0] + 1

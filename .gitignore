@@ -7,5 +7,5 @@ __pycache__/
 data/
 explanation/
 presentation/
-test.py
+essai.py
 *.pyc

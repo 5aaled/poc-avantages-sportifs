@@ -1,5 +1,3 @@
-"""Numbered examples of the business rules. They do not call the map."""
-
 from src.eligibility import calculer_eligibilite_salarie, evaluer_trajet
 
 PARAMS = {
