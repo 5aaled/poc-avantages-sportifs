@@ -79,7 +79,7 @@ Chaque séance a : identifiant, salarié, début, fin, type, distance en mètres
 - la fin est après le début, la durée reste sous 12 heures ;
 - aucune distance de séance n'est négative.
 
-Le résultat est affiché dans le terminal. Un échec n'efface pas les données : il fait terminer la commande avec un code d'erreur, pour que le problème reste visible.
+Le résultat est affiché dans le terminal. Un contrôle des sources en échec arrête le pipeline avant `recalculer` : `eligibilite` et les CSV restent ceux du dernier calcul réussi, et la commande se termine avec le code d'erreur 1. Un avertissement, lui, laisse le calcul continuer.
 
 ### 6. Indicateurs
 

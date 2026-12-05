@@ -96,13 +96,24 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
 
         debut = datetime.now()
         controles = controler_sources(conn, maintenant)
+        sources_en_echec = a_des_echecs(controles)
         journal.enregistrer(
             "qualite_sources",
             debut,
-            "echec" if a_des_echecs(controles) else "ok",
+            "echec" if sources_en_echec else "ok",
             lignes_ecrites=len(controles),
             message=_resume_controles(controles),
         )
+        if sources_en_echec:
+            journal.enregistrer(
+                "indicateurs",
+                datetime.now(),
+                "echec",
+                message="calcul des montants non lancé",
+            )
+            _afficher_arret_qualite(controles)
+            conn.close()
+            return 1
 
         debut = datetime.now()
         totaux = recalculer(conn, params, maintenant)
@@ -217,6 +228,16 @@ def _resume_controles(controles: list[dict]) -> str:
     echecs = sum(controle["statut"] == "echec" for controle in controles)
     avertissements = sum(controle["statut"] == "avertissement" for controle in controles)
     return f"{len(controles) - echecs - avertissements} ok, {avertissements} avertissement(s), {echecs} échec(s)"
+
+def _afficher_arret_qualite(controles: list[dict]) -> None:
+    print("", flush=True)
+    print("Calcul des montants arrêté: un contrôle des sources a échoué.", flush=True)
+    print("eligibilite et les exports restent ceux du dernier calcul réussi.", flush=True)
+    print("Contrôles", flush=True)
+    for controle in controles:
+        print(f"  [{controle['statut']}] {controle['controle']}: {controle['detail']}", flush=True)
+    print(f"Base     {config.DB_PATH}", flush=True)
+
 
 # Display the final pipeline summary in the terminal.
 def _afficher_synthese(synthese: dict, controles: list[dict]) -> None:
