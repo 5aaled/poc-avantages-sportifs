@@ -25,7 +25,7 @@ Lis les fichiers dans cet ordre. Chaque fichier a un seul rôle. `src/pipeline.p
 | 11 | `src/slack.py` | Transformation d'une séance en phrase, puis envoi webhook ou enregistrement local. |
 | 12 | `src/quality.py` | La liste des contrôles : salaires, dates, distances, rattachement des séances. |
 | 13 | `src/export.py` | Copie des tables vers `data/output/*.csv` pour Power BI. |
-| 14 | `src/journal.py` et `src/monitor.py` | Le journal s'affiche dans le terminal à chaque étape. `monitor` relit `eligibilite` et affiche le coût courant. |
+| 14 | `src/journal.py` et `src/monitor.py` | Chaque étape est affichée et enregistrée dans `runs` et `run_steps`. `monitor` relit le coût courant et les dernières exécutions. |
 | 15 | `tests/test_regles.py` | Les mêmes règles, écrites comme des exemples chiffrés. Utile pour vérifier que tu as bien compris. |
 
 `src/__main__.py` et `src/__init__.py` ne portent pas de logique. Ils permettent seulement `python -m src.pipeline`.
@@ -36,7 +36,7 @@ Le point d'entrée est `python -m src.pipeline`, qui appelle `executer` dans `sr
 
 ### 1. Paramètres et base
 
-`config.py` lit `parametres.json`. `src/db.py` crée le fichier `data/warehouse.db` et les quatre tables si elles n'existent pas : `employes`, `trajets`, `activites`, `eligibilite`. Chaque exécution reçoit un `run_id`, par exemple `20261019T213518-2f50`, affiché dans le terminal. Il n'est pas stocké.
+`config.py` lit `parametres.json`. `src/db.py` crée le fichier `data/warehouse.db` et les tables si elles n'existent pas : `employes`, `trajets`, `activites`, `eligibilite`, `runs`, `run_steps`. Chaque exécution reçoit un `run_id`, par exemple `20261019T213518-2f50`. Cet identifiant est la clé d'une ligne dans `runs`, créée au démarrage avec le statut `RUNNING`, puis fermée en `SUCCESS` ou `FAILED`. Les exécutions précédentes restent dans la table.
 
 ### 2. Extraction
 
@@ -79,7 +79,7 @@ Chaque séance a : identifiant, salarié, début, fin, type, distance en mètres
 - la fin est après le début, la durée reste sous 12 heures ;
 - aucune distance de séance n'est négative.
 
-Le résultat est affiché dans le terminal. Un contrôle des sources en échec arrête le pipeline avant `recalculer` : `eligibilite` et les CSV restent ceux du dernier calcul réussi, et la commande se termine avec le code d'erreur 1. Un avertissement, lui, laisse le calcul continuer.
+Le résultat est affiché dans le terminal et la ligne de l'étape est enregistrée dans `run_steps`. Un contrôle des sources en échec arrête le pipeline avant `recalculer` : `eligibilite` et les CSV métier restent ceux du dernier calcul réussi, le run est fermé en `FAILED`, et `runs.csv` ainsi que `run_steps.csv` sont quand même réécrits. La commande se termine avec le code d'erreur 1. Un avertissement, lui, laisse le calcul continuer.
 
 ### 6. Indicateurs
 
@@ -93,7 +93,7 @@ La table `eligibilite` est remplacée : elle contient toujours le dernier calcul
 
 ### 7. Export et journal
 
-`src/export.py` écrit les CSV de `data/output/`. Chaque étape affiche aussi, dans le terminal, l'heure, le statut, les lignes lues et les lignes écrites. `python -m src.monitor` relit `eligibilite` et affiche le coût courant.
+`src/export.py` écrit les CSV de `data/output/`. Chaque étape affiche, dans le terminal, l'heure, le statut, les lignes lues et les lignes écrites, puis insère la même information dans `run_steps`. `python -m src.monitor` relit `eligibilite`, affiche le coût courant, puis les cinq dernières lignes de `runs` et les étapes de la plus récente.
 
 ## Où va chaque information
 
@@ -103,6 +103,8 @@ La table `eligibilite` est remplacée : elle contient toujours le dernier calcul
 | `trajets` | `trajets.csv` | Distance, score, anomalie, motif |
 | `activites` | `activites.csv` | Séances des 12 derniers mois, avec le texte Slack |
 | `eligibilite` | `eligibilite.csv` | Dernier calcul : prime, jours, coûts |
+| `runs` | `runs.csv` | Une ligne par exécution : début, fin, statut, durée |
+| `run_steps` | `run_steps.csv` | Une ligne par étape : statut, durée, volumes, message |
 
 Pour Power BI, le fichier le plus simple est `data/output/indicateurs_salaries.csv` : une ligne par salarié, avec le trajet, l'éligibilité et les coûts. `activites.csv` sert au détail des séances.
 

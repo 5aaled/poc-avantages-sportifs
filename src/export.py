@@ -1,4 +1,6 @@
 
+# TABLES_SUIVI is separate so a failed launch can refresh runs.csv and run_steps.csv without copying the rejected employees into the business CSV files.
+
 from __future__ import annotations
 
 import sqlite3
@@ -12,6 +14,11 @@ TABLES = (
     "trajets",
     "activites",
     "eligibilite",
+)
+
+TABLES_SUIVI = (
+    "runs",
+    "run_steps",
 )
 
 REQUETE_INDICATEURS = """
@@ -49,9 +56,18 @@ ORDER BY e.id_salarie
 
 
 def exporter(conn: sqlite3.Connection) -> None:
-    config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    for table in TABLES:
-        frame = pd.read_sql_query(f"SELECT * FROM {table}", conn)
-        frame.to_csv(config.OUTPUT_DIR / f"{table}.csv", index=False, encoding="utf-8-sig")
+    _ecrire_tables(conn, TABLES)
     indicateurs = pd.read_sql_query(REQUETE_INDICATEURS, conn)
     indicateurs.to_csv(config.OUTPUT_DIR / "indicateurs_salaries.csv", index=False, encoding="utf-8-sig")
+    exporter_suivi(conn)
+
+
+def exporter_suivi(conn: sqlite3.Connection) -> None:
+    _ecrire_tables(conn, TABLES_SUIVI)
+
+
+def _ecrire_tables(conn: sqlite3.Connection, tables: tuple[str, ...]) -> None:
+    config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    for table in tables:
+        frame = pd.read_sql_query(f"SELECT * FROM {table}", conn)
+        frame.to_csv(config.OUTPUT_DIR / f"{table}.csv", index=False, encoding="utf-8-sig")

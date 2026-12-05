@@ -1,4 +1,4 @@
-"""Print the current decision: headcount and cost, from the four warehouse tables."""
+"""Print the current decision and the last recorded runs."""
 
 from __future__ import annotations
 
@@ -11,9 +11,14 @@ def afficher() -> None:
     effectif = conn.execute("SELECT COUNT(*) FROM employes").fetchone()[0]
     if effectif == 0:
         print("Aucun salarié en base. Lancez: python -m src.pipeline")
-        conn.close()
-        return
+    else:
+        _afficher_decision(conn)
 
+    _afficher_runs(conn)
+    conn.close()
+
+
+def _afficher_decision(conn) -> None:
     ligne = conn.execute(
         """
         SELECT
@@ -40,7 +45,39 @@ def afficher() -> None:
     print(f"  coût des primes           {ligne['cout_primes']:,.2f} €".replace(",", " "))
     print(f"  coût des jours bien-être  {ligne['cout_jours_bien_etre']:,.2f} €".replace(",", " "))
     print(f"  coût total                {ligne['cout_total']:,.2f} €".replace(",", " "))
-    conn.close()
+
+
+def _afficher_runs(conn) -> None:
+    runs = conn.execute(
+        """
+        SELECT run_id, statut, date_debut, duree_secondes, message_erreur
+        FROM runs
+        ORDER BY date_debut DESC
+        LIMIT 5
+        """
+    ).fetchall()
+    if not runs:
+        print("Aucun historique d'exécution.")
+        return
+    print("Exécutions")
+    for run in runs:
+        duree = "-" if run["duree_secondes"] is None else f"{run['duree_secondes']:.1f} s"
+        print(f"  {run['run_id']}  {run['statut']}  {run['date_debut']}  {duree}")
+    dernier = runs[0]["run_id"]
+    print(f"Étapes de {dernier}")
+    etapes = conn.execute(
+        """
+        SELECT etape, statut, duree_secondes, lignes_lues, lignes_ecrites, message
+        FROM run_steps
+        WHERE run_id = ?
+        ORDER BY id
+        """,
+        (dernier,),
+    )
+    for etape in etapes:
+        duree = "-" if etape["duree_secondes"] is None else f"{etape['duree_secondes']:.1f} s"
+        suffixe = f" — {etape['message']}" if etape["message"] else ""
+        print(f"  {etape['etape']}  {etape['statut']}  {duree}{suffixe}")
 
 
 def main() -> None:

@@ -70,6 +70,29 @@ CREATE TABLE IF NOT EXISTS eligibilite (
     seuil_activites INTEGER NOT NULL,
     calcule_le TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS runs (
+    run_id TEXT PRIMARY KEY,
+    date_debut TEXT NOT NULL,
+    date_fin TEXT,
+    statut TEXT NOT NULL,
+    duree_secondes REAL,
+    message_erreur TEXT
+);
+
+CREATE TABLE IF NOT EXISTS run_steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    etape TEXT NOT NULL,
+    statut TEXT NOT NULL,
+    date_debut TEXT NOT NULL,
+    date_fin TEXT,
+    duree_secondes REAL,
+    lignes_lues INTEGER,
+    lignes_ecrites INTEGER,
+    message TEXT,
+    FOREIGN KEY (run_id) REFERENCES runs(run_id)
+);
 """
 
 
@@ -78,6 +101,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     database.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(database)
     conn.row_factory = sqlite3.Row   # allows us to access database query results using column names (e.g. row["name"]) instead of only numeric indexes (e.g. row[0]).
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 

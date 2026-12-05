@@ -13,6 +13,7 @@ def test_echec_des_sources_arrete_avant_les_montants(tmp_path, monkeypatch):
 
     # Temporarily changes the database path to use an isolated test database instead of the real one.
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "warehouse.db")
+    monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
     _preparer_eligibilite_existante()
 
     appels = {"recalculer": 0, "exporter": 0}
@@ -35,6 +36,9 @@ def test_echec_des_sources_arrete_avant_les_montants(tmp_path, monkeypatch):
     assert code == 1
     assert appels == {"recalculer": 0, "exporter": 0}
     assert _montant_conserve() == MONTANT_DEJA_CALCULE
+    assert _run_arrete() == ("FAILED", "NOT_EXECUTED")
+    assert (tmp_path / "output" / "runs.csv").exists()
+    assert not (tmp_path / "output" / "eligibilite.csv").exists()
 
 
 def _preparer_eligibilite_existante() -> None:
@@ -50,8 +54,30 @@ def _preparer_eligibilite_existante() -> None:
         """,
         (MONTANT_DEJA_CALCULE,),
     )
+    conn.execute(
+        """
+        INSERT INTO runs (run_id, date_debut, date_fin, statut, duree_secondes)
+        VALUES ('ancien', '2026-01-01 00:00:00', '2026-01-01 00:00:02', 'SUCCESS', 2)
+        """
+    )
     conn.commit()
     conn.close()
+
+
+def _run_arrete() -> tuple[str, str]:
+    conn = connect()
+    runs = conn.execute("SELECT run_id, statut FROM runs ORDER BY date_debut").fetchall()
+    assert [row["run_id"] for row in runs] == ["ancien", runs[1]["run_id"]]
+    assert runs[0]["statut"] == "SUCCESS"
+    etape = conn.execute(
+        """
+        SELECT statut FROM run_steps
+        WHERE run_id = ? AND etape = 'indicateurs'
+        """,
+        (runs[1]["run_id"],),
+    ).fetchone()
+    conn.close()
+    return runs[1]["statut"], etape["statut"]
 
 
 def _montant_conserve() -> float:

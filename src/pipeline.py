@@ -12,7 +12,7 @@ from src.activities import generer_activites
 from src.db import connect, horodatage, init_db
 from src.distances import calculer_trajets
 from src.eligibility import recalculer
-from src.export import exporter
+from src.export import exporter, exporter_suivi
 from src.extract import charger_sources
 from src.journal import Journal
 from src.quality import a_des_echecs, controler_resultats, controler_sources
@@ -52,7 +52,8 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
 
     conn = connect()
     init_db(conn)
-    journal = Journal(run_id)
+    journal = Journal(conn, run_id)
+    journal.demarrer()
     print(f"Exécution {run_id}", flush=True)
     print("Distances via la Base Adresse Nationale et OpenStreetMap.", flush=True)
 
@@ -108,9 +109,11 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
             journal.enregistrer(
                 "indicateurs",
                 datetime.now(),
-                "echec",
+                "non_execute",
                 message="calcul des montants non lancé",
             )
+            journal.terminer("FAILED", "contrôle des sources en échec")
+            exporter_suivi(conn)
             _afficher_arret_qualite(controles)
             conn.close()
             return 1
@@ -119,7 +122,6 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
         totaux = recalculer(conn, params, maintenant)
         controles_resultats = controler_resultats(conn, params)
         controles.extend(controles_resultats)
-        exporter(conn)   # here it create the 4 tables and indicateurs salaires
         statut = "echec" if a_des_echecs(controles) else "ok"
         journal.enregistrer(
             "indicateurs",
@@ -132,14 +134,28 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
                 f"total {totaux['cout_total']:.0f} €"
             ),
         )
+        journal.terminer(
+            "FAILED" if statut == "echec" else "SUCCESS",
+            _resume_controles(controles) if statut == "echec" else "",
+        )
+        exporter(conn)   # here it create the 4 tables and indicateurs salaires and suivie tables
     except Exception as exc:
         print(f"[echec] pipeline interrompu: {exc}", flush=True)
-        conn.close()
+        _cloturer_echec(journal, conn, str(exc))
         return 1
 
     _afficher_synthese(totaux, controles)
     conn.close()
     return 1 if a_des_echecs(controles) else 0
+
+
+def _cloturer_echec(journal: Journal, conn: sqlite3.Connection, message: str) -> None:
+    try:
+        journal.terminer("FAILED", message[:500])
+        exporter_suivi(conn)
+    except Exception:
+        pass
+    conn.close()
 
 
 def _remplacer_employes(conn: sqlite3.Connection, employes: pd.DataFrame) -> None:
