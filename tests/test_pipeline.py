@@ -63,10 +63,10 @@ def _preparer_eligibilite_existante() -> None:
     conn.commit()
     conn.close()
 
-
+# checks that the failed pipeline execution is correctly recorded in the database, that the previous successful execution remains intact, and that the indicators step was never executed.
 def _run_arrete() -> tuple[str, str]:
     conn = connect()
-    runs = conn.execute("SELECT run_id, statut FROM runs ORDER BY date_debut").fetchall()
+    runs = conn.execute("SELECT run_id, statut FROM runs ORDER BY date_debut").fetchall()  # It will return a list of sqlite3.Row objects
     assert [row["run_id"] for row in runs] == ["ancien", runs[1]["run_id"]]
     assert runs[0]["statut"] == "SUCCESS"
     etape = conn.execute(
