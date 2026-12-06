@@ -28,11 +28,25 @@ def controler_sources(conn: sqlite3.Connection, maintenant: datetime | None = No
 
 
 def controler_resultats(conn: sqlite3.Connection, params: dict) -> list[dict]:
-    employes = pd.read_sql_query("SELECT id_salarie, salaire_brut FROM employes", conn)
     eligibilite = pd.read_sql_query("SELECT * FROM eligibilite", conn)
-    controles = [_couverture_eligibilite(employes, eligibilite)]
-    controles.append(_montants_coherents(employes, eligibilite, params))
-    return controles
+    return _controles_montants(conn, params, eligibilite)
+
+
+def controler_montants_proposes(conn: sqlite3.Connection, params: dict, lignes: list[dict]) -> list[dict]:
+    """Check amounts that are not in eligibilite yet."""
+    if lignes:
+        eligibilite = pd.DataFrame(lignes)
+    else:
+        eligibilite = pd.DataFrame(columns=["id_salarie"])
+    return _controles_montants(conn, params, eligibilite)
+
+
+def _controles_montants(conn: sqlite3.Connection, params: dict, eligibilite: pd.DataFrame) -> list[dict]:
+    employes = pd.read_sql_query("SELECT id_salarie, salaire_brut FROM employes", conn)
+    return [
+        _couverture_eligibilite(employes, eligibilite),
+        _montants_coherents(employes, eligibilite, params),
+    ]
 
 
 def a_des_echecs(controles: list[dict]) -> bool:

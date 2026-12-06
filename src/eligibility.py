@@ -110,17 +110,24 @@ params: dict,
         "seuil_activites": seuil,
     }
 
-# deletes the eligibilite table, writes one fresh row per employee, and returns the company totals.
-def recalculer(
+def preparer_eligibilite(
     conn: sqlite3.Connection,
     params: dict,
     maintenant: datetime | None = None,
-) -> dict:
-    """Replace eligibilite with the current decision and return the company totals."""
+) -> tuple[list[dict], str]:
+    """Build the new amounts in memory. The eligibilite table is not changed."""
     maintenant = maintenant or datetime.now().replace(microsecond=0)
     moment = horodatage(maintenant)
-    lignes = _lignes_eligibilite(conn, params, maintenant, moment)
+    return _lignes_eligibilite(conn, params, maintenant, moment), moment
 
+
+def enregistrer_eligibilite(
+    conn: sqlite3.Connection,
+    params: dict,
+    lignes: list[dict],
+    moment: str,
+) -> dict:
+    """Replace eligibilite with rows that already passed the formula check."""
     conn.execute("DELETE FROM eligibilite")
     if lignes:
         colonnes = [

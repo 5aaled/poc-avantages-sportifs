@@ -16,11 +16,11 @@ def test_echec_des_sources_arrete_avant_les_montants(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
     _preparer_eligibilite_existante()
 
-    appels = {"recalculer": 0, "exporter": 0}
+    appels = {"enregistrer": 0, "exporter": 0}
 
-    def recalculer_interdit(*args, **kwargs):
-        appels["recalculer"] += 1
-        raise AssertionError("recalculer ne doit pas être appelé")
+    def enregistrer_interdit(*args, **kwargs):
+        appels["enregistrer"] += 1
+        raise AssertionError("enregistrer_eligibilite ne doit pas être appelé")
 
     def exporter_interdit(*args, **kwargs):
         appels["exporter"] += 1
@@ -28,15 +28,46 @@ def test_echec_des_sources_arrete_avant_les_montants(tmp_path, monkeypatch):
 
     monkeypatch.setattr("src.pipeline.charger_sources", _salarie_salaire_negatif)
     monkeypatch.setattr("src.pipeline.calculer_trajets", lambda *args, **kwargs: (0, 0))
-    monkeypatch.setattr("src.pipeline.recalculer", recalculer_interdit)
+    monkeypatch.setattr("src.pipeline.enregistrer_eligibilite", enregistrer_interdit)
     monkeypatch.setattr("src.pipeline.exporter", exporter_interdit)
 
     code = executer()
 
     assert code == 1
-    assert appels == {"recalculer": 0, "exporter": 0}
+    assert appels == {"enregistrer": 0, "exporter": 0}
     assert _montant_conserve() == MONTANT_DEJA_CALCULE
     assert _run_arrete() == ("FAILED", "NOT_EXECUTED")
+    assert (tmp_path / "output" / "runs.csv").exists()
+    assert not (tmp_path / "output" / "eligibilite.csv").exists()
+
+
+def test_montants_incoherents_ne_remplacent_pas_eligibilite(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "warehouse.db")
+    monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
+    _preparer_eligibilite_existante()
+
+    appels = {"enregistrer": 0, "exporter": 0}
+
+    def enregistrer_interdit(*args, **kwargs):
+        appels["enregistrer"] += 1
+        raise AssertionError("enregistrer_eligibilite ne doit pas être appelé")
+
+    def exporter_interdit(*args, **kwargs):
+        appels["exporter"] += 1
+        raise AssertionError("exporter ne doit pas être appelé")
+
+    monkeypatch.setattr("src.pipeline.charger_sources", _salarie_valide)
+    monkeypatch.setattr("src.pipeline.calculer_trajets", lambda *args, **kwargs: (0, 0))
+    monkeypatch.setattr("src.pipeline.preparer_eligibilite", lambda *args, **kwargs: (_montants_faux(), "2026-12-06 00:00:00"))
+    monkeypatch.setattr("src.pipeline.enregistrer_eligibilite", enregistrer_interdit)
+    monkeypatch.setattr("src.pipeline.exporter", exporter_interdit)
+
+    code = executer()
+
+    assert code == 1
+    assert appels == {"enregistrer": 0, "exporter": 0}
+    assert _montant_conserve() == MONTANT_DEJA_CALCULE
+    assert _run_arrete() == ("FAILED", "FAILED")
     assert (tmp_path / "output" / "runs.csv").exists()
     assert not (tmp_path / "output" / "eligibilite.csv").exists()
 
@@ -88,6 +119,14 @@ def _montant_conserve() -> float:
 
 
 def _salarie_salaire_negatif() -> pd.DataFrame:
+    return _salarie(-1)
+
+
+def _salarie_valide() -> pd.DataFrame:
+    return _salarie(40000)
+
+
+def _salarie(salaire: float) -> pd.DataFrame:
     return pd.DataFrame(
         [
             {
@@ -97,7 +136,7 @@ def _salarie_salaire_negatif() -> pd.DataFrame:
                 "date_naissance": "1990-01-01",
                 "bu": "Siège",
                 "date_embauche": "2018-01-01",
-                "salaire_brut": -1,
+                "salaire_brut": salaire,
                 "type_contrat": "CDI",
                 "jours_cp": 25,
                 "adresse_domicile": "1 rue du Test",
@@ -106,3 +145,22 @@ def _salarie_salaire_negatif() -> pd.DataFrame:
             }
         ]
     )
+
+
+def _montants_faux() -> list[dict]:
+    return [
+        {
+            "id_salarie": 1,
+            "eligible_prime": 1,
+            "motif_prime": "montant forcé",
+            "montant_prime": 1.0,
+            "nb_activites": 0,
+            "eligible_bien_etre": 0,
+            "jours_bien_etre": 0,
+            "cout_jours_bien_etre": 0.0,
+            "cout_total": 1.0,
+            "taux_prime": 0.05,
+            "seuil_activites": 15,
+            "calcule_le": "2026-12-06 00:00:00",
+        }
+    ]

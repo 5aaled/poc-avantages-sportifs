@@ -11,11 +11,11 @@ import config
 from src.activities import generer_activites
 from src.db import connect, horodatage, init_db
 from src.distances import calculer_trajets
-from src.eligibility import recalculer
+from src.eligibility import enregistrer_eligibilite, preparer_eligibilite
 from src.export import exporter, exporter_suivi
 from src.extract import charger_sources
 from src.journal import Journal
-from src.quality import a_des_echecs, controler_resultats, controler_sources
+from src.quality import a_des_echecs, controler_montants_proposes, controler_sources
 
 COLONNES_EMPLOYES = [
     "id_salarie",
@@ -114,19 +114,39 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
             )
             journal.terminer("FAILED", "contrôle des sources en échec")
             exporter_suivi(conn)
-            _afficher_arret_qualite(controles)
+            _afficher_arret_qualite(
+                controles,
+                "Calcul des montants arrêté: un contrôle des sources a échoué.",
+            )
             conn.close()
             return 1
 
         debut = datetime.now()
-        totaux = recalculer(conn, params, maintenant)
-        controles_resultats = controler_resultats(conn, params)
+        lignes, moment = preparer_eligibilite(conn, params, maintenant)
+        controles_resultats = controler_montants_proposes(conn, params, lignes)
         controles.extend(controles_resultats)
-        statut = "echec" if a_des_echecs(controles) else "ok"
+        if a_des_echecs(controles_resultats):
+            journal.enregistrer(
+                "indicateurs",
+                debut,
+                "echec",
+                lignes_ecrites=0,
+                message="publication des montants non effectuée",
+            )
+            journal.terminer("FAILED", "contrôle des montants en échec")
+            exporter_suivi(conn)
+            _afficher_arret_qualite(
+                controles,
+                "Publication arrêtée: les montants calculés ne passent pas le contrôle.",
+            )
+            conn.close()
+            return 1
+
+        totaux = enregistrer_eligibilite(conn, params, lignes, moment)
         journal.enregistrer(
             "indicateurs",
             debut,
-            statut,
+            "ok",
             lignes_ecrites=totaux["nb_salaries"],
             message=(
                 f"prime {totaux['cout_primes']:.0f} €, "
@@ -134,10 +154,7 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
                 f"total {totaux['cout_total']:.0f} €"
             ),
         )
-        journal.terminer(
-            "FAILED" if statut == "echec" else "SUCCESS",
-            _resume_controles(controles) if statut == "echec" else "",
-        )
+        journal.terminer("SUCCESS")
         exporter(conn)   # here it create the 4 tables and indicateurs salaires and suivie tables
     except Exception as exc:
         print(f"[echec] pipeline interrompu: {exc}", flush=True)
@@ -245,9 +262,9 @@ def _resume_controles(controles: list[dict]) -> str:
     avertissements = sum(controle["statut"] == "avertissement" for controle in controles)
     return f"{len(controles) - echecs - avertissements} ok, {avertissements} avertissement(s), {echecs} échec(s)"
 
-def _afficher_arret_qualite(controles: list[dict]) -> None:
+def _afficher_arret_qualite(controles: list[dict], message: str) -> None:
     print("", flush=True)
-    print("Calcul des montants arrêté: un contrôle des sources a échoué.", flush=True)
+    print(message, flush=True)
     print("eligibilite et les exports restent ceux du dernier calcul réussi.", flush=True)
     print("Contrôles", flush=True)
     for controle in controles:

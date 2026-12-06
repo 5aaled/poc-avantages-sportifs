@@ -18,7 +18,7 @@ Lis les fichiers dans cet ordre. Chaque fichier a un seul rôle. `src/pipeline.p
 | 4 | `src/constantes.py` | Les 4 modes de déplacement du fichier RH, et lesquels sont soumis au contrôle de distance. |
 | 5 | `src/extract.py` | Lecture des deux Excel et jointure sur `ID salarié`. Aucune donnée salarié n'est inventée ici. |
 | 6 | `src/db.py` | Le schéma SQLite : une table par sujet. La base est un fichier local, sans serveur et sans Docker. |
-| 7 | `src/eligibility.py` | Les règles. `evaluer_trajet` décide si un trajet est une anomalie. `calculer_eligibilite_salarie` décide la prime et les jours. `recalculer` réécrit les indicateurs. |
+| 7 | `src/eligibility.py` | Les règles. `evaluer_trajet` décide si un trajet est une anomalie. `calculer_eligibilite_salarie` décide la prime et les jours. `preparer_eligibilite` prépare les montants, `enregistrer_eligibilite` les écrit après le contrôle. |
 | 8 | `src/distances.py` | Distance domicile-bureau via la Base Adresse Nationale et OpenStreetMap. Le résultat est mis en cache dans `trajets`. |
 | 9 | `src/http_client.py` | Envoi des requêtes HTTP. Détail technique, à lire après `distances.py`. |
 | 10 | `src/activities.py` | Création des séances des 12 derniers mois, uniquement pour les salariés qui ont un sport. |
@@ -79,17 +79,19 @@ Chaque séance a : identifiant, salarié, début, fin, type, distance en mètres
 - la fin est après le début, la durée reste sous 12 heures ;
 - aucune distance de séance n'est négative.
 
-Le résultat est affiché dans le terminal et la ligne de l'étape est enregistrée dans `run_steps`. Un contrôle des sources en échec arrête le pipeline avant `recalculer` : `eligibilite` et les CSV métier restent ceux du dernier calcul réussi, le run est fermé en `FAILED`, et `runs.csv` ainsi que `run_steps.csv` sont quand même réécrits. La commande se termine avec le code d'erreur 1. Un avertissement, lui, laisse le calcul continuer.
+Le résultat est affiché dans le terminal et la ligne de l'étape est enregistrée dans `run_steps`. Un contrôle des sources en échec arrête le pipeline avant le calcul des montants : `eligibilite` et les CSV métier restent ceux du dernier calcul réussi, le run est fermé en `FAILED`, et `runs.csv` ainsi que `run_steps.csv` sont quand même réécrits. La commande se termine avec le code d'erreur 1. Un avertissement, lui, laisse le calcul continuer.
+
+Les montants sont ensuite calculés en mémoire et contrôlés avant d'être écrits. Si la prime ou le coût des jours ne correspond pas à la formule, `eligibilite` n'est pas remplacée, les CSV métier ne sont pas réécrits, et le run est fermé en `FAILED`.
 
 ### 6. Indicateurs
 
-`recalculer` dans `src/eligibility.py` repart des salariés, des trajets et des séances, avec les paramètres du moment.
+`preparer_eligibilite` dans `src/eligibility.py` repart des salariés, des trajets et des séances, avec les paramètres du moment. Les nouveaux montants restent en mémoire.
 
 - Prime : salaire brut × `taux_prime` si le mode est sportif et que le trajet n'est pas une anomalie. Sinon 0 €.
 - Jours bien-être : 5 jours si le nombre de séances de la période est au moins `seuil_activites`. Le coût d'une journée est salaire brut / `jours_ouvrables_an`. Les charges patronales ne sont pas ajoutées.
 - Les deux avantages se cumulent. CDI et CDD sont traités de la même façon.
 
-La table `eligibilite` est remplacée : elle contient toujours le dernier calcul. Le total de l'entreprise est affiché à la fin de la commande et par `python -m src.monitor`. Il n'est pas conservé d'une exécution à l'autre.
+`controler_montants_proposes` vérifie ces montants avant toute écriture. S'ils sont cohérents, `enregistrer_eligibilite` remplace la table. Sinon la table précédente reste en place. Le total de l'entreprise est affiché à la fin d'un calcul publié, et par `python -m src.monitor`.
 
 ### 7. Export et journal
 
