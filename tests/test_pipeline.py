@@ -14,6 +14,8 @@ def test_echec_des_sources_arrete_avant_les_montants(tmp_path, monkeypatch):
     # Temporarily changes the database path to use an isolated test database instead of the real one.
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "warehouse.db")
     monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
+    monkeypatch.setattr(config, "OUTBOX_DIR", tmp_path / "outbox")
+    monkeypatch.delenv("SLACK_WEBHOOK_URL", raising=False)
     _preparer_eligibilite_existante()
 
     appels = {"enregistrer": 0, "exporter": 0}
@@ -39,11 +41,14 @@ def test_echec_des_sources_arrete_avant_les_montants(tmp_path, monkeypatch):
     assert _run_arrete() == ("FAILED", "NOT_EXECUTED")
     assert (tmp_path / "output" / "runs.csv").exists()
     assert not (tmp_path / "output" / "eligibilite.csv").exists()
+    assert "contrôle des sources en échec" in _derniere_alerte(tmp_path)
 
 
 def test_montants_incoherents_ne_remplacent_pas_eligibilite(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "warehouse.db")
     monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path / "output")
+    monkeypatch.setattr(config, "OUTBOX_DIR", tmp_path / "outbox")
+    monkeypatch.delenv("SLACK_WEBHOOK_URL", raising=False)
     _preparer_eligibilite_existante()
 
     appels = {"enregistrer": 0, "exporter": 0}
@@ -70,6 +75,11 @@ def test_montants_incoherents_ne_remplacent_pas_eligibilite(tmp_path, monkeypatc
     assert _run_arrete() == ("FAILED", "FAILED")
     assert (tmp_path / "output" / "runs.csv").exists()
     assert not (tmp_path / "output" / "eligibilite.csv").exists()
+    assert "contrôle des montants en échec" in _derniere_alerte(tmp_path)
+
+
+def _derniere_alerte(tmp_path) -> str:
+    return (tmp_path / "outbox" / "messages.jsonl").read_text(encoding="utf-8")
 
 
 def _preparer_eligibilite_existante() -> None:

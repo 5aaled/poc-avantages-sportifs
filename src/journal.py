@@ -6,6 +6,7 @@ import sqlite3
 from datetime import datetime
 
 from src.db import horodatage
+from src.slack import envoyer_slack
 
 STATUTS = {
     "ok": "SUCCESS",
@@ -90,3 +91,13 @@ class Journal:
             ),
         )
         self.conn.commit()
+        if statut == "FAILED":
+            _alerter_echec(self.run_id, message_erreur)
+
+
+def _alerter_echec(run_id: str, message_erreur: str) -> None:
+    motif = message_erreur or "erreur non précisée"
+    try:
+        envoyer_slack(f"Pipeline en échec {run_id} : {motif}")
+    except Exception:
+        return

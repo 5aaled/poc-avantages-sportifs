@@ -138,7 +138,7 @@ pytest
 
 ## Slack
 
-Chaque séance stocke sa phrase dans `message_slack`. Le pipeline ne poste pas ces phrases : un passage enverrait des milliers de messages. `envoyer_slack` sait envoyer une phrase si `SLACK_WEBHOOK_URL` est défini, et l'enregistrer dans `data/slack_outbox/messages.jsonl` sinon. Aucun fichier `.env` n'est lu.
+Chaque séance stocke sa phrase dans `message_slack`. Le pipeline ne poste pas ces phrases : un passage enverrait des milliers de messages. Un run fermé en `FAILED` envoie une seule phrase, `Pipeline en échec`, avec le `run_id` et la raison. `envoyer_slack` poste cette phrase si `SLACK_WEBHOOK_URL` est défini, et l'enregistre dans `data/slack_outbox/messages.jsonl` sinon. Aucun fichier `.env` n'est lu.
 
 ## Rejouer les indicateurs
 
