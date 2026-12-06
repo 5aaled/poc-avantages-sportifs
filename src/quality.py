@@ -27,11 +27,6 @@ def controler_sources(conn: sqlite3.Connection, maintenant: datetime | None = No
     ]
 
 
-def controler_resultats(conn: sqlite3.Connection, params: dict) -> list[dict]:
-    eligibilite = pd.read_sql_query("SELECT * FROM eligibilite", conn)
-    return _controles_montants(conn, params, eligibilite)
-
-
 def controler_montants_proposes(conn: sqlite3.Connection, params: dict, lignes: list[dict]) -> list[dict]:
     """Check amounts that are not in eligibilite yet."""
     if lignes:
