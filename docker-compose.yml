@@ -1,0 +1,63 @@
+volumes:
+  postgres-data:
+    driver: local
+  kestra-data:
+    driver: local
+
+services:
+  postgres:    # any name i can choose but better descriptive name
+    image: postgres:18
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: kestra
+      POSTGRES_USER: kestra
+      POSTGRES_PASSWORD: k3str4
+    healthcheck:   # The healthcheck allows Docker to verify that PostgreSQL is actually ready to accept connections, rather than assuming it is ready just because its container is running.
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  kestra:
+    image: kestra/kestra:latest
+    pull_policy: always  # This tells Docker to always check for and pull the image from its registry when starting the service.
+    restart: unless-stopped   # It tells Docker to restart the Kestra container if it stops unexpectedly.
+    stop_grace_period: 6m  # Docker sends a stop signal to Kestra and waits up to 6 minutes for it to shut down properly.
+    user: "root"
+    command: server standalone  # This tells Docker which command to execute when starting the Kestra container.
+    volumes:
+      - kestra-data:/app/storage
+      - /var/run/docker.sock:/var/run/docker.sock # It allows Kestra to communicate with the Docker daemon so it can create, start, stop, and manage other containers to execute tasks.
+      - /tmp/kestra-wd:/tmp/kestra-wd # o provide a shared temporary working directory so Kestra and the separate Docker containers executing its tasks can access the same files.
+    environment:
+      KESTRA_CONFIGURATION: |
+        datasources:
+          postgres:
+            url: jdbc:postgresql://postgres:5432/kestra
+            driverClassName: org.postgresql.Driver  
+            username: kestra
+            password: k3str4
+        kestra:
+          repository:
+            type: postgres
+          storage:
+            type: local
+            local:
+              base-path: "/app/storage"
+          queue:
+            type: postgres
+          tasks:
+            tmp-dir:
+              path: /tmp/kestra-wd/tmp
+          url: http://localhost:8080/
+          plugins:
+            configurations:
+              - type: io.kestra.plugin.scripts.runner.docker.Docker
+                values:
+                  volume-enabled: true
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy

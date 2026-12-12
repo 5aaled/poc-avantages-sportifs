@@ -1,0 +1,40 @@
+ id: avantages_sportifs
+namespace: sport
+description: Lance le pipeline des avantages sportifs, une fois par mois ou à la main.
+
+inputs:
+  - id: rebuild_distances
+    type: BOOL
+    defaults: false
+    displayName: Recalculer les distances
+  - id: rebuild_activities
+    type: BOOL
+    defaults: false
+    displayName: Recréer les séances
+
+variables:
+  dossier: "/Users/khaled/Documents/education/projets livarbles/12 Créez et automatisez une architecture de données"
+
+tasks:
+  - id: pipeline
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: python:3.12-slim
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      pullPolicy: IF_NOT_PRESENT
+      volumes:
+        - "{{ vars.dossier }}:/work"
+    commands:
+      - |
+        cd /work
+        pip install -q -r requirements.txt
+        python -m src.pipeline{% if inputs.rebuild_distances %} --rebuild-distances{% endif %}{% if inputs.rebuild_activities %} --rebuild-activities{% endif %}
+
+triggers:
+  - id: chaque_mois
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 7 1 * *"
+    timezone: Europe/Paris
+    inputs:
+      rebuild_distances: false
+      rebuild_activities: false

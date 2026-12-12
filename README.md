@@ -140,6 +140,27 @@ pytest
 
 Chaque séance stocke sa phrase dans `message_slack`. Le pipeline ne poste pas ces phrases : un passage enverrait des milliers de messages. Un run fermé en `FAILED` envoie une seule phrase, `Pipeline en échec`, avec le `run_id` et la raison. `envoyer_slack` poste cette phrase si `SLACK_WEBHOOK_URL` est défini, et l'enregistre dans `data/slack_outbox/messages.jsonl` sinon. Aucun fichier `.env` n'est lu.
 
+## Kestra
+
+Le fichier `kestra/avantages.yaml` décrit un seul flux. Il lance `python -m src.pipeline` le 1er de chaque mois à 07:00, heure de Paris. Les deux interrupteurs restent éteints pour cette exécution planifiée, donc les distances et les séances déjà stockées sont réutilisées.
+
+Le bouton Play du même flux affiche les deux interrupteurs :
+
+- aucun : `python -m src.pipeline`
+- distances : `python -m src.pipeline --rebuild-distances`
+- séances : `python -m src.pipeline --rebuild-activities`
+- les deux : `python -m src.pipeline --rebuild-activities --rebuild-distances`
+
+Un code de sortie `1` marque l'exécution comme échouée dans Kestra. La tâche tourne dans un conteneur Python et monte le dossier du projet, pour que `data/warehouse.db` reste le fichier de cette machine. Elle n'utilise pas le `.venv` du Mac.
+
+Docker n'est pas lancé par ces fichiers. Quand Docker Desktop est installé et ouvert :
+
+```bash
+docker compose up -d
+```
+
+Ouvrir `http://localhost:8080`, créer le flux en important `kestra/avantages.yaml`, puis appuyer sur Play. Le premier lancement télécharge les images et installe les bibliothèques Python. Pour arrêter Kestra : `docker compose down`.
+
 ## Rejouer les indicateurs
 
 1. Noter le coût total avec `python -m src.monitor`.
