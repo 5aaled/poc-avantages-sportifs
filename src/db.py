@@ -56,6 +56,14 @@ CREATE TABLE IF NOT EXISTS activites (
 
 CREATE INDEX IF NOT EXISTS idx_activites_salarie ON activites (id_salarie);
 
+CREATE TABLE IF NOT EXISTS slack_notifications (
+    id_activite INTEGER PRIMARY KEY,
+    id_salarie INTEGER NOT NULL,
+    run_id TEXT NOT NULL,
+    statut TEXT NOT NULL,
+    envoye_le TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS eligibilite (
     id_salarie INTEGER PRIMARY KEY,
     eligible_prime INTEGER NOT NULL,

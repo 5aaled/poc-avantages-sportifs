@@ -43,6 +43,29 @@ def formater_message( prenom: str, nom: str, type_activite: str, distance_m: flo
     return texte
 
 
+def poster_nouvelles_seances(conn, run_id: str) -> int:
+    """Post sessions that have no row in slack_notifications yet, then record them."""
+    lignes = conn.execute(
+        """
+        SELECT id, id_salarie, message_slack
+        FROM activites
+        WHERE id NOT IN (SELECT id_activite FROM slack_notifications)
+        ORDER BY id
+        """
+    ).fetchall()
+    for ligne in lignes:
+        statut = envoyer_slack(ligne["message_slack"], int(ligne["id_salarie"]))
+        conn.execute(
+            """
+            INSERT INTO slack_notifications (id_activite, id_salarie, run_id, statut, envoye_le)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (int(ligne["id"]), int(ligne["id_salarie"]), run_id, statut, horodatage()),
+        )
+    conn.commit()
+    return len(lignes)
+
+
 def envoyer_slack(message: str, id_salarie: int | None = None) -> str:
     """Send the message, or keep it locally when no webhook is configured.
 

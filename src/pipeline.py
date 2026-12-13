@@ -16,6 +16,7 @@ from src.export import exporter, exporter_suivi
 from src.extract import charger_sources
 from src.journal import Journal
 from src.quality import a_des_echecs, controler_montants_proposes, controler_sources
+from src.slack import poster_nouvelles_seances
 
 COLONNES_EMPLOYES = [
     "id_salarie",
@@ -158,6 +159,15 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
                 f"jours bien-être {totaux['cout_jours_bien_etre']:.0f} €, "
                 f"total {totaux['cout_total']:.0f} €"
             ),
+        )
+        debut = datetime.now()
+        postes = poster_nouvelles_seances(conn, run_id)
+        journal.enregistrer(
+            "slack",
+            debut,
+            "ok",
+            lignes_ecrites=postes,
+            message=f"{postes} nouvelle(s) séance(s) postée(s)",
         )
         journal.terminer("SUCCESS")
         exporter(conn)   # here it create the 4 tables and indicateurs salaires and suivie tables
