@@ -11,7 +11,7 @@ import config
 from src.activities import generer_activites
 from src.db import connect, horodatage, init_db
 from src.distances import calculer_trajets
-from src.eligibility import enregistrer_eligibilite, preparer_eligibilite
+from src.eligibility import bornes_historique, enregistrer_eligibilite, preparer_eligibilite
 from src.export import exporter, exporter_suivi
 from src.extract import charger_sources
 from src.journal import Journal
@@ -48,6 +48,7 @@ COLONNES_ACTIVITES = [
 def executer(reconstruire_activites: bool = False, reconstruire_distances: bool = False) -> int:
     params = config.load_parameters()
     maintenant = datetime.now().replace(microsecond=0)
+    debut_periode, fin_periode = bornes_historique(params)
     run_id = maintenant.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:4]
 
     conn = connect()
@@ -55,6 +56,10 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
     journal = Journal(conn, run_id)
     journal.demarrer()
     print(f"Exécution {run_id}", flush=True)
+    print(
+        f"Période figée du {debut_periode.date().isoformat()} au {fin_periode.date().isoformat()}.",
+        flush=True,
+    )
     print("Distances via la Base Adresse Nationale et OpenStreetMap.", flush=True)
 
     try:
@@ -96,7 +101,7 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
         )
 
         debut = datetime.now()
-        controles = controler_sources(conn, maintenant)
+        controles = controler_sources(conn, fin_periode)
         sources_en_echec = a_des_echecs(controles)
         journal.enregistrer(
             "qualite_sources",
@@ -142,7 +147,7 @@ def executer(reconstruire_activites: bool = False, reconstruire_distances: bool 
             conn.close()
             return 1
 
-        totaux = enregistrer_eligibilite(conn, params, lignes, moment)
+        totaux = enregistrer_eligibilite(conn, params, lignes, moment, run_id)
         journal.enregistrer(
             "indicateurs",
             debut,
@@ -276,6 +281,7 @@ def _afficher_arret_qualite(controles: list[dict], message: str) -> None:
 def _afficher_synthese(synthese: dict, controles: list[dict]) -> None:
     print("", flush=True)
     print("Synthèse", flush=True)
+    print(f"  période                   {synthese['periode']}", flush=True)
     print(f"  salariés                  {synthese['nb_salaries']}", flush=True)
     print(f"  éligibles à la prime      {synthese['nb_eligible_prime']}", flush=True)
     print(f"  éligibles bien-être       {synthese['nb_eligible_bien_etre']}", flush=True)

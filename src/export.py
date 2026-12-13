@@ -14,6 +14,7 @@ TABLES = (
     "trajets",
     "activites",
     "eligibilite",
+    "eligibilite_historique",
 )
 
 TABLES_SUIVI = (

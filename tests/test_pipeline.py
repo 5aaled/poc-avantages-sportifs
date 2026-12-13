@@ -38,6 +38,7 @@ def test_echec_des_sources_arrete_avant_les_montants(tmp_path, monkeypatch):
     assert code == 1
     assert appels == {"enregistrer": 0, "exporter": 0}
     assert _montant_conserve() == MONTANT_DEJA_CALCULE
+    assert _nb_historique() == 0
     assert _run_arrete() == ("FAILED", "NOT_EXECUTED")
     assert (tmp_path / "output" / "runs.csv").exists()
     assert not (tmp_path / "output" / "eligibilite.csv").exists()
@@ -72,6 +73,7 @@ def test_montants_incoherents_ne_remplacent_pas_eligibilite(tmp_path, monkeypatc
     assert code == 1
     assert appels == {"enregistrer": 0, "exporter": 0}
     assert _montant_conserve() == MONTANT_DEJA_CALCULE
+    assert _nb_historique() == 0
     assert _run_arrete() == ("FAILED", "FAILED")
     assert (tmp_path / "output" / "runs.csv").exists()
     assert not (tmp_path / "output" / "eligibilite.csv").exists()
@@ -119,6 +121,13 @@ def _run_arrete() -> tuple[str, str]:
     ).fetchone()
     conn.close()
     return runs[1]["statut"], etape["statut"]
+
+
+def _nb_historique() -> int:
+    conn = connect()
+    nombre = conn.execute("SELECT COUNT(*) FROM eligibilite_historique").fetchone()[0]
+    conn.close()
+    return nombre
 
 
 def _montant_conserve() -> float:

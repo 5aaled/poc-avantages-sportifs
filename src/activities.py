@@ -1,4 +1,4 @@
-"""Simulated sessions for the last 12 months."""
+"""Simulated sessions inside the fixed window from parametres.json."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 
 import pandas as pd
 
-from src.eligibility import debut_fenetre
+from src.eligibility import bornes_historique
 from src.slack import formater_message
 
 
@@ -43,9 +43,14 @@ def profil_pour(sport: str | None) -> dict | None:
     return {"type": str(sport), "avec_distance": False}
 
 
-def generer_activites( employes: pd.DataFrame,params: dict,maintenant: datetime | None = None,) -> pd.DataFrame:
-
+def generer_activites(
+    employes: pd.DataFrame,
+    params: dict,
+    maintenant: datetime | None = None,
+) -> pd.DataFrame:
+    """Draw sessions inside the fixed window. `maintenant` is only the creation time."""
     maintenant = maintenant or datetime.now().replace(microsecond=0)
+    debut, fin = bornes_historique(params)
     seed = int(params["seed_activites"])
     lignes = []
     for employe in employes.to_dict(orient="records"):
@@ -53,7 +58,7 @@ def generer_activites( employes: pd.DataFrame,params: dict,maintenant: datetime 
         if profil is None:  # in this case i will not create an activity for this employ because he doesnt have sport
             continue
         generateur = random.Random(f"{seed}-{int(employe['id_salarie'])}")  # so by each run for the same employ it gives me same random result
-        lignes.extend(_seances_salarie(employe, profil, params, maintenant, generateur))
+        lignes.extend(_seances_salarie(employe, profil, debut, fin, maintenant, generateur))
     colonnes = [
         "id_salarie",
         "date_debut",
@@ -70,13 +75,13 @@ def generer_activites( employes: pd.DataFrame,params: dict,maintenant: datetime 
 
 
 #generate a list of simulated sports sessions for one employee, over a defined historical period.
-def _seances_salarie(employe, profil, params, maintenant, generateur) -> list[dict]:
+def _seances_salarie(employe, profil, debut_fenetre, fin, cree_le, generateur) -> list[dict]:
 
     embauche = _comme_datetime(employe.get("date_embauche")) # convert the date into datetime
-    debut_periode = max(debut_fenetre(maintenant, int(params["mois_historique"])), embauche)
-    if debut_periode >= maintenant:
+    debut_periode = max(debut_fenetre, embauche)
+    if debut_periode >= fin:
         return []
-    jours = max((maintenant - debut_periode).days, 1)
+    jours = max((fin - debut_periode).days, 1)
     nombre = generateur.randint(20, 60) if generateur.random() < 0.80 else generateur.randint(5, 14)
     nombre = min(nombre, max(jours // 3, 1))  # this to determine how many session we want to create for each employee
   # nombre is the total number of sessions to create for that person during the window: the random target of 20 to 60 or 5 to 14, reduced when the days since hire cannot hold that many at one session every three days.
@@ -84,7 +89,7 @@ def _seances_salarie(employe, profil, params, maintenant, generateur) -> list[di
     seances = []
     for _ in range(nombre):
         distance, minutes = _distance_et_duree(generateur, profil)
-        debut = _tirer_debut(generateur, debut_periode, maintenant, minutes, jours_pris)
+        debut = _tirer_debut(generateur, debut_periode, fin, minutes, jours_pris)
         if debut is None:
             continue
         jours_pris.add(debut.date())
@@ -97,7 +102,7 @@ def _seances_salarie(employe, profil, params, maintenant, generateur) -> list[di
                 debut + timedelta(minutes=minutes),
                 distance,
                 commentaire,
-                maintenant,
+                cree_le,
             )
         )
     return seances

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -26,6 +27,7 @@ REQUIRED_PARAMETERS = (
     "adresse_entreprise",
     "seed_activites",
     "mois_historique",
+    "date_reference",
     "http_timeout_secondes",
     "http_tentatives",
     "http_pause_reseau_secondes",
@@ -53,4 +55,18 @@ def load_parameters() -> dict:
         raise ValueError(
             f"Profils d'itinéraire manquants dans {PARAMETERS_PATH.name}: {', '.join(profils_manquants)}"
         )
+    _verifier_date_reference(params["date_reference"])
     return params
+
+
+def _verifier_date_reference(valeur) -> None:
+    if not isinstance(valeur, str) or len(valeur) != 10:
+        raise ValueError(
+            f"date_reference invalide dans {PARAMETERS_PATH.name}: format attendu AAAA-MM-JJ"
+        )
+    try:
+        datetime.strptime(valeur, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError(
+            f"date_reference invalide dans {PARAMETERS_PATH.name}: format attendu AAAA-MM-JJ"
+        ) from None

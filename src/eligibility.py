@@ -24,6 +24,14 @@ def debut_fenetre(maintenant: datetime, mois: int) -> datetime:
     return maintenant.replace(year=annee, month=mois_cible, day=jour, microsecond=0)
 
 
+def bornes_historique(params: dict) -> tuple[datetime, datetime]:
+    """Start and end of the fixed window. The end is the last second of date_reference."""
+    jour = datetime.strptime(params["date_reference"], "%Y-%m-%d")
+    debut = debut_fenetre(jour, int(params["mois_historique"]))
+    fin = jour.replace(hour=23, minute=59, second=59)
+    return debut, fin
+
+
 #  decides if one commute is an anomaly: the distance is missing, negative, above 15 or 25 km, or the address score is too low.
 def evaluer_trajet(mode: str, distance_km: float | None, score: float | None, params: dict) -> dict:
     """Flag a commute declaration that the distance rule cannot support."""
@@ -118,7 +126,7 @@ def preparer_eligibilite(
     """Build the new amounts in memory. The eligibilite table is not changed."""
     maintenant = maintenant or datetime.now().replace(microsecond=0)
     moment = horodatage(maintenant)
-    return _lignes_eligibilite(conn, params, maintenant, moment), moment
+    return _lignes_eligibilite(conn, params, moment), moment
 
 
 def enregistrer_eligibilite(
@@ -126,8 +134,9 @@ def enregistrer_eligibilite(
     params: dict,
     lignes: list[dict],
     moment: str,
+    run_id: str,
 ) -> dict:
-    """Replace eligibilite with rows that already passed the formula check."""
+    """Replace eligibilite, and keep this calculation in eligibilite_historique."""
     conn.execute("DELETE FROM eligibilite")
     if lignes:
         colonnes = [
@@ -148,11 +157,22 @@ def enregistrer_eligibilite(
             f"INSERT INTO eligibilite ({', '.join(colonnes)}) VALUES ({', '.join('?' for column in colonnes)})",
             [tuple(ligne[col] for col in colonnes) for ligne in lignes],
         )
+        colonnes_historique = ["run_id", *colonnes, "date_reference"]
+        conn.executemany(
+            f"INSERT INTO eligibilite_historique ({', '.join(colonnes_historique)}) VALUES ({', '.join('?' for _ in colonnes_historique)})",
+            [
+                (run_id, *[ligne[col] for col in colonnes], params["date_reference"])
+                for ligne in lignes
+            ],
+        )
 
     nb_anomalies = conn.execute("SELECT COUNT(*) FROM trajets WHERE est_anomalie = 1").fetchone()[0]
     nb_activites = conn.execute("SELECT COUNT(*) FROM activites").fetchone()[0]
+    debut, fin = bornes_historique(params)
     totaux = {
         "calcule_le": moment,
+        "periode": f"{debut.date().isoformat()} → {fin.date().isoformat()}",
+        "date_reference": params["date_reference"],
         "taux_prime": float(params["taux_prime"]),
         "seuil_activites": int(params["seuil_activites"]),
         "nb_salaries": len(lignes),
@@ -167,18 +187,18 @@ def enregistrer_eligibilite(
     conn.commit()   # It confirms the transaction and saves those changes to the database.
     return totaux
 
-#  builds that row for every employee from the salary, the stored commute check, and the sessions inside the 12-month window.
-def _lignes_eligibilite(conn, params, maintenant, moment) -> list[dict]:
-    fenetre = horodatage(debut_fenetre(maintenant, int(params["mois_historique"])))
+#  builds that row for every employee from the salary, the stored commute check, and the sessions inside the fixed window.
+def _lignes_eligibilite(conn, params, moment) -> list[dict]:
+    debut, fin = bornes_historique(params)
     comptes = dict(
         conn.execute(
             """
             SELECT id_salarie, COUNT(*)
             FROM activites
-            WHERE date_debut >= ?
+            WHERE date_debut >= ? AND date_debut <= ?
             GROUP BY id_salarie
             """,
-            (fenetre,),
+            (horodatage(debut), horodatage(fin)),
         ).fetchall()
     )
     trajets = {

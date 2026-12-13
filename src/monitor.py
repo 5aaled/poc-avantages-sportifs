@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import config
 from src.db import connect, init_db
+from src.eligibility import bornes_historique
 
 
 def afficher() -> None:
+    _afficher_periode()
     conn = connect()
     init_db(conn)
     effectif = conn.execute("SELECT COUNT(*) FROM employes").fetchone()[0]
@@ -16,6 +19,11 @@ def afficher() -> None:
 
     _afficher_runs(conn)
     conn.close()
+
+
+def _afficher_periode() -> None:
+    debut, fin = bornes_historique(config.load_parameters())
+    print(f"Période figée du {debut.date().isoformat()} au {fin.date().isoformat()}.")
 
 
 def _afficher_decision(conn) -> None:

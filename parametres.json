@@ -9,6 +9,7 @@
   "adresse_entreprise": "1362 Av. des Platanes, 34970 Lattes",
   "seed_activites": 42,
   "mois_historique": 12,
+  "date_reference": "2026-12-13",
   "http_timeout_secondes": 30,
   "http_tentatives": 3,
   "http_pause_reseau_secondes": 0.4,

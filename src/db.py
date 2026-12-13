@@ -71,6 +71,29 @@ CREATE TABLE IF NOT EXISTS eligibilite (
     calcule_le TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS eligibilite_historique (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    id_salarie INTEGER NOT NULL,
+    eligible_prime INTEGER NOT NULL,
+    motif_prime TEXT NOT NULL,
+    montant_prime REAL NOT NULL,
+    nb_activites INTEGER NOT NULL,
+    eligible_bien_etre INTEGER NOT NULL,
+    jours_bien_etre INTEGER NOT NULL,
+    cout_jours_bien_etre REAL NOT NULL,
+    cout_total REAL NOT NULL,
+    taux_prime REAL NOT NULL,
+    seuil_activites INTEGER NOT NULL,
+    calcule_le TEXT NOT NULL,
+    date_reference TEXT NOT NULL,
+    UNIQUE (run_id, id_salarie),
+    FOREIGN KEY (run_id) REFERENCES runs (run_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_eligibilite_historique_run
+    ON eligibilite_historique (run_id);
+
 CREATE TABLE IF NOT EXISTS runs (
     run_id TEXT PRIMARY KEY,
     date_debut TEXT NOT NULL,
