@@ -30,24 +30,73 @@ def calculer_trajets(
         conn.execute("DELETE FROM trajets")
         conn.commit()
 
-    bureau = _geocoder_bureau(adresse_bureau)
     connus = {
-        row["id_salarie"]: row["adresse_domicile"]  for row in conn.execute("SELECT id_salarie, adresse_domicile FROM trajets")
+        int(row["id_salarie"]): row
+        for row in conn.execute(
+            """
+            SELECT id_salarie, adresse_domicile, adresse_entreprise, mode_itineraire,
+                   distance_km, score_geocodage, est_anomalie, motif, seuil_km
+            FROM trajets
+            """
+        )
     }
     a_calculer = []
     for employe in employes.to_dict(orient="records"):
+        mode = str(employe["moyen_deplacement"])
         adresse = str(employe["adresse_domicile"])
-        if connus.get(int(employe["id_salarie"])) == adresse:
+        stocke = connus.get(int(employe["id_salarie"]))
+        if stocke is not None and _cache_valide(stocke, adresse, adresse_bureau, mode):
+            _rejuger_trajet(conn, stocke, mode, params)
             continue
         a_calculer.append(employe)
 
     deja = len(employes) - len(a_calculer)
+    if not a_calculer:
+        return 0, deja
+
+    bureau = _geocoder_bureau(adresse_bureau)
     for index, employe in enumerate(a_calculer, start=1):
         if index == 1 or index % 20 == 0 or index == len(a_calculer):
             print(f"  distance {index}/{len(a_calculer)}", flush=True)
         ligne = _trajet_salarie(employe, adresse_bureau, bureau, params, maintenant)
         _ecrire_trajet(conn, ligne)
     return len(a_calculer), deja
+
+
+def _etiquette_mode(mode: str) -> str:
+    profil = MODES_ITINERAIRE.get(mode, "driving")
+    return OSRM[profil][1]
+
+
+def _cache_valide(stocke, adresse: str, adresse_bureau: str, mode: str) -> bool:
+    """A stored route is reusable when the trip is unchanged and the kilometres exist."""
+    if stocke["distance_km"] is None:
+        return False
+    return (
+        stocke["adresse_domicile"] == adresse
+        and stocke["adresse_entreprise"] == adresse_bureau
+        and stocke["mode_itineraire"] == _etiquette_mode(mode)
+    )
+
+
+def _rejuger_trajet(conn, stocke, mode: str, params: dict) -> None:
+    """Apply the current ceiling to a stored distance. The map is not called."""
+    verdict = evaluer_trajet(mode, stocke["distance_km"], stocke["score_geocodage"], params)
+    if (
+        int(stocke["est_anomalie"]) == int(verdict["est_anomalie"])
+        and stocke["motif"] == verdict["motif"]
+        and stocke["seuil_km"] == verdict["seuil_km"]
+    ):
+        return
+    conn.execute(
+        """
+        UPDATE trajets
+        SET est_anomalie = ?, motif = ?, seuil_km = ?
+        WHERE id_salarie = ?
+        """,
+        (verdict["est_anomalie"], verdict["motif"], verdict["seuil_km"], int(stocke["id_salarie"])),
+    )
+    conn.commit()
 
 # ,calcute for only one employee
 def _trajet_salarie(employe, adresse_bureau, bureau, params, maintenant) -> dict:

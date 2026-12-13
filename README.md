@@ -59,7 +59,7 @@ Le mode vient de `src/constantes.py`. Seuls `Marche/running` (15 km) et `Vélo/T
 - adresse mal reconnue (score de géocodage sous `score_geocodage_min`, 0,5) ;
 - distance impossible à calculer.
 
-Une ligne déjà calculée pour la même adresse n'est pas rappelée. `--rebuild-distances` force le recalcul.
+Une distance déjà calculée est réutilisée quand l'adresse du domicile, l'adresse du bureau et le mode de déplacement sont inchangés. L'anomalie est jugée à nouveau à chaque lancement, avec les plafonds courants de `parametres.json`. Une distance manquante est rappelée. `--rebuild-distances` force le recalcul de toutes les distances.
 
 ### 4. Séances simulées
 
