@@ -26,7 +26,16 @@ REQUIRED_PARAMETERS = (
     "adresse_entreprise",
     "seed_activites",
     "mois_historique",
+    "http_timeout_secondes",
+    "http_tentatives",
+    "http_pause_reseau_secondes",
+    "http_pause_429_secondes",
+    "http_pause_serveur_secondes",
+    "url_geocodage",
+    "urls_itineraire",
 )
+
+PROFILS_ITINERAIRE = ("walking", "bicycling", "driving", "transit")
 
 
 def load_parameters() -> dict:
@@ -37,5 +46,11 @@ def load_parameters() -> dict:
     if missing:
         raise ValueError(
             f"Paramètres manquants dans {PARAMETERS_PATH.name}: {', '.join(missing)}"
+        )
+    urls = params["urls_itineraire"]
+    profils_manquants = [profil for profil in PROFILS_ITINERAIRE if profil not in urls]
+    if profils_manquants:
+        raise ValueError(
+            f"Profils d'itinéraire manquants dans {PARAMETERS_PATH.name}: {', '.join(profils_manquants)}"
         )
     return params

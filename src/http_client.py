@@ -7,6 +7,8 @@ import time
 
 import requests
 
+import config
+
 USER_AGENT = "SportDataSolutionPOC/1.0 (educational data pipeline)"
 
 
@@ -18,8 +20,12 @@ def construire_url(base: str, params: dict) -> str:
     return requests.Request("GET", base, params=params).prepare().url
 
 
-def get_json(url: str, timeout: int = 30, tentatives: int = 3) -> dict:
-    dernier  = None
+def get_json(url: str) -> dict:
+    """Call a URL and return JSON. A 429 and a 500 wait longer than a network error."""
+    regles = config.load_parameters()
+    timeout = float(regles["http_timeout_secondes"])
+    tentatives = int(regles["http_tentatives"])
+    motif = "erreur réseau"
     for essai in range(tentatives):
         try:
             response = requests.get(
@@ -27,12 +33,35 @@ def get_json(url: str, timeout: int = 30, tentatives: int = 3) -> dict:
                 timeout=timeout,
                 headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
             )
-            response.raise_for_status()
+        except requests.RequestException:
+            motif = "erreur réseau"
+            _attendre(essai, tentatives, float(regles["http_pause_reseau_secondes"]))
+            continue
+
+        code = response.status_code
+        if code == 429:
+            motif = "limite de débit"
+            _attendre(essai, tentatives, float(regles["http_pause_429_secondes"]))
+            continue
+        if code >= 500:
+            motif = "erreur serveur"
+            _attendre(essai, tentatives, float(regles["http_pause_serveur_secondes"]))
+            continue
+        if code >= 400:
+            raise RuntimeError(f"Réponse inattendue (HTTP {code}): {url_sans_secret(url)}")
+        try:
             return response.json()
-        except (requests.RequestException, ValueError) as exc:
-            dernier = exc
-        time.sleep(0.4 * (essai + 1))
-    raise RuntimeError(f"Appel impossible: {url_sans_secret(url)}")
+        except ValueError:
+            motif = "réponse qui n'est pas du JSON"
+            _attendre(essai, tentatives, float(regles["http_pause_reseau_secondes"]))
+    raise RuntimeError(f"Appel impossible ({motif}): {url_sans_secret(url)}")
+
+
+def _attendre(essai: int, tentatives: int, pause: float) -> None:
+    """Wait before the next try. The last failure does not pause."""
+    if essai + 1 >= tentatives:
+        return
+    time.sleep(pause * (essai + 1))
 
 
 def post_json(url: str, payload: dict, timeout: int = 15) -> tuple[int, str]:

@@ -12,12 +12,11 @@ from src.db import horodatage
 from src.eligibility import evaluer_trajet
 from src.http_client import construire_url, get_json
 
-BAN_URL = "https://api-adresse.data.gouv.fr/search/"
-OSRM = {
-    "walking": ("https://routing.openstreetmap.de/routed-foot/route/v1/foot/", "walking"),
-    "bicycling": ("https://routing.openstreetmap.de/routed-bike/route/v1/bike/", "bicycling"),
-    "driving": ("https://router.project-osrm.org/route/v1/driving/", "driving"),
-    "transit": ("https://router.project-osrm.org/route/v1/driving/", "transit_approx_voiture"),
+ETIQUETTES_MODE = {
+    "walking": "walking",
+    "bicycling": "bicycling",
+    "driving": "driving",
+    "transit": "transit_approx_voiture",
 }
 
 # the main function that run for all employess
@@ -54,7 +53,7 @@ def calculer_trajets(
     if not a_calculer:
         return 0, deja
 
-    bureau = _geocoder_bureau(adresse_bureau)
+    bureau = _geocoder_bureau(adresse_bureau, params)
     for index, employe in enumerate(a_calculer, start=1):
         if index == 1 or index % 20 == 0 or index == len(a_calculer):
             print(f"  distance {index}/{len(a_calculer)}", flush=True)
@@ -65,7 +64,7 @@ def calculer_trajets(
 
 def _etiquette_mode(mode: str) -> str:
     profil = MODES_ITINERAIRE.get(mode, "driving")
-    return OSRM[profil][1]
+    return ETIQUETTES_MODE[profil]
 
 
 def _cache_valide(stocke, adresse: str, adresse_bureau: str, mode: str) -> bool:
@@ -104,7 +103,7 @@ def _trajet_salarie(employe, adresse_bureau, bureau, params, maintenant) -> dict
     profil = MODES_ITINERAIRE.get(mode, "driving")  # here i exctract moyen de deplacement groupé that i will insert to calculte the distance in the function distance
     adresse = str(employe["adresse_domicile"])
     try:
-        mesure = _distance(adresse, bureau, profil)
+        mesure = _distance(adresse, bureau, profil, params)
     except Exception as exc:
         mesure = {
             "latitude": None,
@@ -144,9 +143,10 @@ def _trajet_salarie(employe, adresse_bureau, bureau, params, maintenant) -> dict
     }
 
 
-def _distance(adresse: str, bureau: dict, profil: str) -> dict:
-    lieu = _geocode_ban(adresse)
-    base, mode_label = OSRM[profil]
+def _distance(adresse: str, bureau: dict, profil: str, params: dict) -> dict:
+    lieu = _geocode_ban(adresse, params)
+    base = params["urls_itineraire"][profil]
+    mode_label = ETIQUETTES_MODE[profil]
     distance_km, duree_min = _route_osrm(
         base, lieu["longitude"], lieu["latitude"], bureau["longitude"], bureau["latitude"]
     )
@@ -162,8 +162,8 @@ def _distance(adresse: str, bureau: dict, profil: str) -> dict:
     }
 
 
-def _geocode_ban(adresse: str) -> dict:
-    payload = get_json(construire_url(BAN_URL, {"q": f"{adresse}, France", "limit": 1}))
+def _geocode_ban(adresse: str, params: dict) -> dict:
+    payload = get_json(construire_url(params["url_geocodage"], {"q": f"{adresse}, France", "limit": 1}))
     features = payload.get("features") or []
     if not features:
         raise RuntimeError(f"adresse introuvable: {adresse}")
@@ -186,8 +186,8 @@ def _route_osrm(base: str, lon1: float, lat1: float, lon2: float, lat2: float) -
     return route["distance"] / 1000, route["duration"] / 60
 
 
-def _geocoder_bureau(adresse: str) -> dict:
-    lieu = _geocode_ban(adresse)
+def _geocoder_bureau(adresse: str, params: dict) -> dict:
+    lieu = _geocode_ban(adresse, params)
     return {"latitude": lieu["latitude"], "longitude": lieu["longitude"]}
 
 

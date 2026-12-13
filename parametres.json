@@ -8,5 +8,17 @@
   "score_geocodage_min": 0.5,
   "adresse_entreprise": "1362 Av. des Platanes, 34970 Lattes",
   "seed_activites": 42,
-  "mois_historique": 12
+  "mois_historique": 12,
+  "http_timeout_secondes": 30,
+  "http_tentatives": 3,
+  "http_pause_reseau_secondes": 0.4,
+  "http_pause_429_secondes": 5,
+  "http_pause_serveur_secondes": 2,
+  "url_geocodage": "https://api-adresse.data.gouv.fr/search/",
+  "urls_itineraire": {
+    "walking": "https://routing.openstreetmap.de/routed-foot/route/v1/foot/",
+    "bicycling": "https://routing.openstreetmap.de/routed-bike/route/v1/bike/",
+    "driving": "https://router.project-osrm.org/route/v1/driving/",
+    "transit": "https://router.project-osrm.org/route/v1/driving/"
+  }
 }

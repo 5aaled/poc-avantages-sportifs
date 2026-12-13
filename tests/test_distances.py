@@ -47,10 +47,10 @@ def test_cache_puis_plafond_puis_nouveau_bureau(monkeypatch):
 def _bloquer_la_carte(monkeypatch) -> dict:
     appels = {"distance": 0}
 
-    def geocoder(_adresse):
+    def geocoder(_adresse, _params):
         return {"latitude": 43.57, "longitude": 3.90}
 
-    def distance(_adresse, _bureau, _profil):
+    def distance(_adresse, _bureau, _profil, _params):
         appels["distance"] += 1
         return {
             "latitude": 43.6,

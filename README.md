@@ -61,6 +61,8 @@ Le mode vient de `src/constantes.py`. Seuls `Marche/running` (15 km) et `Vélo/T
 
 Une distance déjà calculée est réutilisée quand l'adresse du domicile, l'adresse du bureau et le mode de déplacement sont inchangés. L'anomalie est jugée à nouveau à chaque lancement, avec les plafonds courants de `parametres.json`. Une distance manquante est rappelée. `--rebuild-distances` force le recalcul de toutes les distances.
 
+Les adresses des API, le délai d'attente et le nombre d'essais sont dans `parametres.json`. Une limite de débit (HTTP 429) et une erreur serveur (HTTP 500) sont réessayées avec une pause plus longue qu'une coupure réseau. Une réponse qui n'est pas du JSON est un cas distinct. Un autre code HTTP, par exemple 404, arrête cet appel sans le répéter.
+
 ### 4. Séances simulées
 
 Le fichier sport ne contient qu'un nom de sport, pas d'historique. `src/activities.py` invente les séances des 12 derniers mois pour les salariés qui ont un sport. Environ 80 % d'entre eux dépassent 15 séances, les autres restent en dessous, pour que la règle des jours bien-être ne soit pas automatique.
