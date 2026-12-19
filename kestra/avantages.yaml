@@ -11,9 +11,10 @@ inputs:
     type: BOOL
     defaults: false
     displayName: Recréer les séances
-
-variables:
-  dossier: "/Users/khaled/Documents/education/projets livarbles/12 Créez et automatisez une architecture de données"
+  - id: dossier
+    type: STRING
+    displayName: Chemin absolu du dossier projet
+    description: Dossier qui contient src/, data/ et requirements.txt.
 
 tasks:
   - id: pipeline
@@ -23,7 +24,7 @@ tasks:
       type: io.kestra.plugin.scripts.runner.docker.Docker
       pullPolicy: IF_NOT_PRESENT
       volumes:
-        - "{{ vars.dossier }}:/work"
+        - "{{ inputs.dossier }}:/work"
     commands:
       - |
         cd /work

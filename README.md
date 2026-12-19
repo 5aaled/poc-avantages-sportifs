@@ -88,7 +88,7 @@ Le flux `kestra/avantages.yaml` (`sport.avantages_sportifs`) lance le pipeline l
 docker compose up -d
 ```
 
-Interface : `http://localhost:8080`. Importer le flux, puis exécuter. Un code de sortie `1` marque l'échec dans Kestra. Le conteneur monte le dossier du projet : l'entrepôt reste le fichier local `data/warehouse.db`.
+Interface : `http://localhost:8080`. Importer le flux. Sur Play, renseigner `dossier` avec le chemin absolu du projet sur cette machine. Pour le déclencheur mensuel, ouvrir le flux dans Kestra et renseigner le même chemin sur le trigger `chaque_mois` : ce chemin reste dans Kestra, pas dans le dépôt. Un code de sortie `1` marque l'échec dans Kestra. Le conteneur monte ce dossier : l'entrepôt reste le fichier local `data/warehouse.db`.
 
 Arrêt : `docker compose down`.
 
