@@ -123,7 +123,7 @@ def preparer_eligibilite(
     params: dict,
     maintenant: datetime | None = None,
 ) -> tuple[list[dict], str]:
-    """Build the new amounts in memory. The eligibilite table is not changed."""
+    """preparer_eligibilite stamps one shared moment onto every employee's eligibility row in memory, so the later insert gives them all the same calcule_le."""
     maintenant = maintenant or datetime.now().replace(microsecond=0)
     moment = horodatage(maintenant)
     return _lignes_eligibilite(conn, params, moment), moment

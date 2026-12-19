@@ -132,7 +132,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     database.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(database)
     conn.row_factory = sqlite3.Row   # allows us to access database query results using column names (e.g. row["name"]) instead of only numeric indexes (e.g. row[0]).
-    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA foreign_keys = ON")   # "For this connection, enforce the foreign key constraints declared in my tables."
     return conn
 
 

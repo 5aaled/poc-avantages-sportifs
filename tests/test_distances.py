@@ -18,18 +18,18 @@ PARAMS = {
 
 
 def test_cache_puis_plafond_puis_nouveau_bureau(monkeypatch):
-    appels = _bloquer_la_carte(monkeypatch)
+    appels = _bloquer_la_carte(monkeypatch)  # here i only replace the two functions
     conn = _base()
     employes = _employe()
 
     calculer_trajets(conn, employes, dict(PARAMS))
-    assert appels["distance"] == 1
-    assert _ligne(conn)["distance_km"] == 18.6
+    assert appels["distance"] == 1  # check if it called the replacement function
+    assert _ligne(conn)["distance_km"] == 18.6  # The number 18.6 was chosen on purpose, between 18 and 25.
     assert _ligne(conn)["est_anomalie"] == 0
 
     calcules, deja = calculer_trajets(conn, employes, dict(PARAMS))
     assert (calcules, deja) == (0, 1)
-    assert appels["distance"] == 1
+    assert appels["distance"] == 1 # # this confirm that the distance function were not called again
 
     params = dict(PARAMS)
     params["distance_max_velo_km"] = 18
@@ -45,7 +45,7 @@ def test_cache_puis_plafond_puis_nouveau_bureau(monkeypatch):
 
 
 def _bloquer_la_carte(monkeypatch) -> dict:
-    appels = {"distance": 0}
+    appels = {"distance": 0}  # Its purpose is to count how many times the distance function is called. This helps us verify that the cache is working.
 
     def geocoder(_adresse, _params):
         return {"latitude": 43.57, "longitude": 3.90}
@@ -81,7 +81,7 @@ def _employe() -> pd.DataFrame:
 
 
 def _base() -> sqlite3.Connection:
-    conn = sqlite3.connect(":memory:")
+    conn = sqlite3.connect(":memory:")  # This creates a temporary SQLite database directly in RAM.
     conn.row_factory = sqlite3.Row
     init_db(conn)
     return conn

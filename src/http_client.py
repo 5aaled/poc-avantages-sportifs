@@ -39,7 +39,7 @@ def get_json(url: str) -> dict:
             continue
 
         code = response.status_code
-        if code == 429:
+        if code == 429:   # Too Many Requests
             motif = "limite de débit"
             _attendre(essai, tentatives, float(regles["http_pause_429_secondes"]))
             continue
@@ -47,10 +47,10 @@ def get_json(url: str) -> dict:
             motif = "erreur serveur"
             _attendre(essai, tentatives, float(regles["http_pause_serveur_secondes"]))
             continue
-        if code >= 400:
+        if code >= 400: # Repeating the exact same request probably won't solve the problem.
             raise RuntimeError(f"Réponse inattendue (HTTP {code}): {url_sans_secret(url)}")
         try:
-            return response.json()
+            return response.json()  # converts this JSON into a Python dictionary:
         except ValueError:
             motif = "réponse qui n'est pas du JSON"
             _attendre(essai, tentatives, float(regles["http_pause_reseau_secondes"]))

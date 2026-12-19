@@ -104,7 +104,7 @@ def _distance(valeur) -> float | None:
     if valeur is None:
         return None
     try:
-        if math.isnan(float(valeur)):   # math is biult in module in python isnan is a function that check wether the input is number or not
+        if math.isnan(float(valeur)):   # math is built in module in python isnan is a function that check wether the input is not a number so it return true if it is not number
             return None
     except (TypeError, ValueError):
         return None
@@ -112,6 +112,7 @@ def _distance(valeur) -> float | None:
 
 
 def _comme_datetime(valeur: datetime | str) -> datetime:
+    #  Converts a value into a Python datetime object, if it isn't already one.
     if isinstance(valeur, datetime):
         return valeur
     return datetime.fromisoformat(str(valeur))
